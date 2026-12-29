@@ -17,9 +17,9 @@ public class CandidateProfileService : ICandidateProfileService
     }
 
     // Get candidate by ID
-    public async Task<CandidateResponseDto?> GetByIdAsync(int id)
+    public async Task<CandidateResponseDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {
-        var candidate = await _repository.GetByIdAsync(id);
+        var candidate = await _repository.GetByIdAsync(id, cancellationToken);
 
         return candidate == null
             ? null
@@ -27,20 +27,20 @@ public class CandidateProfileService : ICandidateProfileService
     }
 
     // Get all candidates
-    public async Task<IEnumerable<CandidateResponseDto>> GetAllAsync()
+    public async Task<IEnumerable<CandidateResponseDto>> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        var candidates = await _repository.GetAllAsync();
+        var candidates = await _repository.GetAllAsync(cancellationToken);
 
         return candidates.Select(MapToResponseDto).ToList();
     }
 
     // Create candidate
     public async Task<CandidateResponseDto> CreateAsync(
-        CreateCandidateDto dto)
+        CreateCandidateDto dto, CancellationToken cancellationToken = default)
     {
         // Check duplicate email
         var emailExists = await _repository.ExistsAsync(
-            x => x.Email.ToLower() == dto.Email.ToLower());
+            x => x.Email.ToLower() == dto.Email.ToLower(), cancellationToken);
 
         if (emailExists)
         {
@@ -59,21 +59,20 @@ public class CandidateProfileService : ICandidateProfileService
             TotalExperienceYears = dto.TotalExperienceYears,
             CurrentJobTitle = dto.CurrentJobTitle,
             ProfessionalSummary = dto.ProfessionalSummary,
-            IsActivelyLooking = true,
-            CreatedAt = DateTime.UtcNow
+            IsActivelyLooking = true
         };
 
-        await _repository.AddAsync(candidate);
-        await _repository.SaveChangesAsync();
+        await _repository.AddAsync(candidate, cancellationToken);
+        await _repository.SaveChangesAsync(cancellationToken);
 
         return MapToResponseDto(candidate);
     }
 
     // Update candidate
     public async Task<CandidateResponseDto?> UpdateAsync(
-        int id, UpdateCandidateDto dto)
+        int id, UpdateCandidateDto dto, CancellationToken cancellationToken = default)
     {
-        var candidate = await _repository.GetByIdAsync(id);
+        var candidate = await _repository.GetByIdAsync(id, cancellationToken);
 
         if (candidate == null)
             return null;
@@ -81,7 +80,7 @@ public class CandidateProfileService : ICandidateProfileService
         // Check duplicate email excluding current candidate
         var emailExists = await _repository.ExistsAsync(
             x => x.Email.ToLower() == dto.Email.ToLower()
-                 && x.Id != id);
+                 && x.Id != id, cancellationToken);
 
         if (emailExists)
         {
@@ -99,24 +98,22 @@ public class CandidateProfileService : ICandidateProfileService
         candidate.CurrentJobTitle = dto.CurrentJobTitle;
         candidate.ProfessionalSummary = dto.ProfessionalSummary;
         candidate.IsActivelyLooking = dto.IsActivelyLooking;
-        candidate.UpdatedAt = DateTime.UtcNow;
-
         _repository.Update(candidate);
-        await _repository.SaveChangesAsync();
+        await _repository.SaveChangesAsync(cancellationToken);
 
         return MapToResponseDto(candidate);
     }
 
     // Delete candidate
-    public async Task<bool> DeleteAsync(int id)
+    public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
     {
-        var candidate = await _repository.GetByIdAsync(id);
+        var candidate = await _repository.GetByIdAsync(id, cancellationToken);
 
         if (candidate == null)
             return false;
 
         _repository.Delete(candidate);
-        await _repository.SaveChangesAsync();
+        await _repository.SaveChangesAsync(cancellationToken);
 
         return true;
     }
@@ -144,14 +141,14 @@ public class CandidateProfileService : ICandidateProfileService
 
 
     public async Task<PagedResult<CandidateResponseDto>> GetPagedAsync(
-        int pageNumber, int pageSize)
+        int pageNumber, int pageSize, CancellationToken cancellationToken = default)
     {
         // Validate pagination values
         pageNumber = Math.Max(1, pageNumber);
         pageSize = Math.Clamp(pageSize, 1, 100);
 
         var result = await _repository.GetPagedAsync(
-            pageNumber, pageSize);
+            pageNumber, pageSize, cancellationToken);
 
         var candidates = result.Items
             .Select(MapToResponseDto)

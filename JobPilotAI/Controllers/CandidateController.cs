@@ -21,10 +21,11 @@ public class CandidateController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetAll(
         [FromQuery] int pageNumber = 1,
-        [FromQuery] int pageSize = 10)
+        [FromQuery] int pageSize = 10,
+        CancellationToken cancellationToken = default)
     {
         var result = await _candidateService.GetPagedAsync(
-            pageNumber, pageSize);
+            pageNumber, pageSize, cancellationToken);
 
         return Ok(result);
     }
@@ -32,9 +33,9 @@ public class CandidateController : ControllerBase
 
     // GET: api/Candidate/1
     [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetById(int id)
+    public async Task<IActionResult> GetById(int id, CancellationToken cancellationToken = default)
     {
-        var candidate = await _candidateService.GetByIdAsync(id);
+        var candidate = await _candidateService.GetByIdAsync(id, cancellationToken);
 
         if (candidate == null)
             return NotFound(new { message = "Candidate not found." });
@@ -45,49 +46,34 @@ public class CandidateController : ControllerBase
     // POST: api/Candidate
     [HttpPost]
     public async Task<IActionResult> Create(
-        [FromBody] CreateCandidateDto dto)
+        [FromBody] CreateCandidateDto dto,
+        CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var candidate = await _candidateService.CreateAsync(dto);
+        var candidate = await _candidateService.CreateAsync(dto, cancellationToken);
 
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = candidate.Id },
-                candidate);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Conflict(new { message = ex.Message });
-        }
+        return CreatedAtAction(nameof(GetById), new { id = candidate.Id }, candidate);
     }
 
     // PUT: api/Candidate/1
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(
         int id,
-        [FromBody] UpdateCandidateDto dto)
+        [FromBody] UpdateCandidateDto dto,
+        CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var candidate = await _candidateService.UpdateAsync(id, dto);
+        var candidate = await _candidateService.UpdateAsync(id, dto, cancellationToken);
 
-            if (candidate == null)
-                return NotFound(new { message = "Candidate not found." });
+        if (candidate == null)
+            return NotFound(new { message = "Candidate not found." });
 
-            return Ok(candidate);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Conflict(new { message = ex.Message });
-        }
+        return Ok(candidate);
     }
 
     // DELETE: api/Candidate/1
     [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id)
+    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken = default)
     {
-        var deleted = await _candidateService.DeleteAsync(id);
+        var deleted = await _candidateService.DeleteAsync(id, cancellationToken);
 
         if (!deleted)
             return NotFound(new { message = "Candidate not found." });

@@ -1,4 +1,5 @@
-﻿using JobPilotAI.Domain.Entities;
+﻿using JobPilotAI.Domain.Common;
+using JobPilotAI.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace JobPilotAI.Infrastructure.Persistence;
@@ -33,6 +34,36 @@ public class JobPilotDbContext : DbContext
     public DbSet<JobAlert> JobAlerts => Set<JobAlert>();
 
     public DbSet<Notification> Notifications => Set<Notification>();
+
+    public override int SaveChanges()
+    {
+        ApplyUtcTimestamps();
+        return base.SaveChanges();
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        ApplyUtcTimestamps();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    private void ApplyUtcTimestamps()
+    {
+        var now = DateTime.UtcNow;
+        foreach (var entry in ChangeTracker.Entries<BaseEntity>())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                entry.Entity.CreatedAt = now;
+                entry.Entity.UpdatedAt = null;
+            }
+            else if (entry.State == EntityState.Modified)
+            {
+                entry.Property(entity => entity.CreatedAt).IsModified = false;
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
