@@ -1,10 +1,12 @@
 ﻿using JobPilotAI.Domain.Common;
 using JobPilotAI.Domain.Entities;
+using JobPilotAI.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace JobPilotAI.Infrastructure.Persistence;
 
-public class JobPilotDbContext : DbContext
+public class JobPilotDbContext : IdentityDbContext<ApplicationUser>
 {
     public JobPilotDbContext(DbContextOptions<JobPilotDbContext> options)
         : base(options)
@@ -34,6 +36,7 @@ public class JobPilotDbContext : DbContext
     public DbSet<JobAlert> JobAlerts => Set<JobAlert>();
 
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<StoredRefreshToken> RefreshTokens => Set<StoredRefreshToken>();
 
     public override int SaveChanges()
     {
@@ -68,9 +71,35 @@ public class JobPilotDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<StoredRefreshToken>(entity =>
+        {
+            entity.HasKey(token => token.Id);
+            entity.Property(token => token.TokenHash).HasMaxLength(64).IsRequired();
+            entity.HasIndex(token => token.TokenHash).IsUnique();
+            entity.HasIndex(token => new { token.UserId, token.ExpiresAtUtc });
+            entity.Property(token => token.RowVersion).IsRowVersion();
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(token => token.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<CandidateProfile>()
-    .HasIndex(c => c.Email)
-    .IsUnique();
+            .HasIndex(c => c.Email)
+            .IsUnique();
+
+        modelBuilder.Entity<CandidateProfile>()
+            .Property(c => c.ExpectedSalary)
+            .HasPrecision(18, 2);
+        modelBuilder.Entity<CandidateProfile>()
+            .Property(c => c.UserId)
+            .HasMaxLength(450);
+        modelBuilder.Entity<CandidateProfile>()
+            .HasIndex(c => c.UserId)
+            .IsUnique()
+            .HasFilter("[UserId] IS NOT NULL");
+        modelBuilder.Entity<CandidateProfile>()
+            .HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(c => c.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         // Candidate - Skills
         modelBuilder.Entity<CandidateSkill>()

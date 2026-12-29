@@ -28,5 +28,8 @@ namespace JobPilotAI.Domain.Entities
         public string ProfessionalSummary { get; set; } = string.Empty;
 
         public bool IsActivelyLooking { get; set; } = true;
+
+        // Nullable so existing profiles can be migrated without data loss.
+        public string? UserId { get; set; }
     }
 }

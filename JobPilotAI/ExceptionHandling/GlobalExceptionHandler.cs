@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using JobPilotAI.Application.Exceptions;
 
 namespace JobPilotAI.ExceptionHandling;
 
@@ -16,11 +17,20 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
 
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
-        var isConflict = exception is InvalidOperationException;
-        var statusCode = isConflict ? StatusCodes.Status409Conflict : StatusCodes.Status500InternalServerError;
+        var statusCode = exception switch
+        {
+            InvalidCredentialsException => StatusCodes.Status401Unauthorized,
+            CandidateAccessDeniedException => StatusCodes.Status403Forbidden,
+            DuplicateEmailException => StatusCodes.Status409Conflict,
+            RegistrationRejectedException => StatusCodes.Status400BadRequest,
+            InvalidOperationException => StatusCodes.Status409Conflict,
+            _ => StatusCodes.Status500InternalServerError
+        };
+        var isExpected = statusCode != StatusCodes.Status500InternalServerError;
+        var detail = isExpected ? exception.Message : "An unexpected server error occurred.";
 
-        if (isConflict)
-            _logger.LogWarning(exception, "A candidate operation could not be completed.");
+        if (isExpected)
+            _logger.LogInformation("Request rejected with status {StatusCode}: {ErrorType}", statusCode, exception.GetType().Name);
         else
             _logger.LogError(exception, "An unexpected error occurred while handling the request.");
 
@@ -31,8 +41,15 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             ProblemDetails = new ProblemDetails
             {
                 Status = statusCode,
-                Title = isConflict ? "Conflict" : "An unexpected error occurred.",
-                Detail = isConflict ? exception.Message : "An unexpected server error occurred.",
+                Title = statusCode switch
+                {
+                    StatusCodes.Status401Unauthorized => "Unauthorized",
+                    StatusCodes.Status403Forbidden => "Forbidden",
+                    StatusCodes.Status409Conflict => "Conflict",
+                    StatusCodes.Status400BadRequest => "Bad Request",
+                    _ => "An unexpected error occurred."
+                },
+                Detail = detail,
                 Instance = httpContext.Request.Path
             },
             Exception = exception

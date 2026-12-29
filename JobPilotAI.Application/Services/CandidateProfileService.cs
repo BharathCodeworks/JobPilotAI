@@ -2,6 +2,7 @@
 using JobPilotAI.Application.DTOs.Candidate;
 using JobPilotAI.Application.DTOs.Common;
 using JobPilotAI.Application.Interfaces;
+using JobPilotAI.Application.Exceptions;
 using JobPilotAI.Domain.Entities;
 
 namespace JobPilotAI.Application.Services;
@@ -17,9 +18,11 @@ public class CandidateProfileService : ICandidateProfileService
     }
 
     // Get candidate by ID
-    public async Task<CandidateResponseDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<CandidateResponseDto?> GetByIdAsync(int id, string userId, CancellationToken cancellationToken = default)
     {
         var candidate = await _repository.GetByIdAsync(id, cancellationToken);
+
+        EnsureOwner(candidate, userId);
 
         return candidate == null
             ? null
@@ -27,17 +30,20 @@ public class CandidateProfileService : ICandidateProfileService
     }
 
     // Get all candidates
-    public async Task<IEnumerable<CandidateResponseDto>> GetAllAsync(CancellationToken cancellationToken = default)
+    public async Task<IEnumerable<CandidateResponseDto>> GetAllAsync(string userId, CancellationToken cancellationToken = default)
     {
-        var candidates = await _repository.GetAllAsync(cancellationToken);
+        var candidates = await _repository.GetAllAsync(candidate => candidate.UserId == userId, cancellationToken);
 
         return candidates.Select(MapToResponseDto).ToList();
     }
 
     // Create candidate
     public async Task<CandidateResponseDto> CreateAsync(
-        CreateCandidateDto dto, CancellationToken cancellationToken = default)
+        CreateCandidateDto dto, string userId, CancellationToken cancellationToken = default)
     {
+        if (await _repository.ExistsAsync(candidate => candidate.UserId == userId, cancellationToken))
+            throw new InvalidOperationException("An account can have only one candidate profile.");
+
         // Check duplicate email
         var emailExists = await _repository.ExistsAsync(
             x => x.Email.ToLower() == dto.Email.ToLower(), cancellationToken);
@@ -59,7 +65,8 @@ public class CandidateProfileService : ICandidateProfileService
             TotalExperienceYears = dto.TotalExperienceYears,
             CurrentJobTitle = dto.CurrentJobTitle,
             ProfessionalSummary = dto.ProfessionalSummary,
-            IsActivelyLooking = true
+            IsActivelyLooking = true,
+            UserId = userId
         };
 
         await _repository.AddAsync(candidate, cancellationToken);
@@ -70,12 +77,14 @@ public class CandidateProfileService : ICandidateProfileService
 
     // Update candidate
     public async Task<CandidateResponseDto?> UpdateAsync(
-        int id, UpdateCandidateDto dto, CancellationToken cancellationToken = default)
+        int id, UpdateCandidateDto dto, string userId, CancellationToken cancellationToken = default)
     {
         var candidate = await _repository.GetByIdAsync(id, cancellationToken);
 
         if (candidate == null)
             return null;
+
+        EnsureOwner(candidate, userId);
 
         // Check duplicate email excluding current candidate
         var emailExists = await _repository.ExistsAsync(
@@ -105,12 +114,14 @@ public class CandidateProfileService : ICandidateProfileService
     }
 
     // Delete candidate
-    public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<bool> DeleteAsync(int id, string userId, CancellationToken cancellationToken = default)
     {
         var candidate = await _repository.GetByIdAsync(id, cancellationToken);
 
         if (candidate == null)
             return false;
+
+        EnsureOwner(candidate, userId);
 
         _repository.Delete(candidate);
         await _repository.SaveChangesAsync(cancellationToken);
@@ -141,14 +152,14 @@ public class CandidateProfileService : ICandidateProfileService
 
 
     public async Task<PagedResult<CandidateResponseDto>> GetPagedAsync(
-        int pageNumber, int pageSize, CancellationToken cancellationToken = default)
+        int pageNumber, int pageSize, string userId, CancellationToken cancellationToken = default)
     {
         // Validate pagination values
         pageNumber = Math.Max(1, pageNumber);
         pageSize = Math.Clamp(pageSize, 1, 100);
 
         var result = await _repository.GetPagedAsync(
-            pageNumber, pageSize, cancellationToken);
+            pageNumber, pageSize, candidate => candidate.UserId == userId, cancellationToken);
 
         var candidates = result.Items
             .Select(MapToResponseDto)
@@ -163,6 +174,12 @@ public class CandidateProfileService : ICandidateProfileService
             TotalPages = (int)Math.Ceiling(
                 result.TotalCount / (double)pageSize)
         };
+    }
+
+    private static void EnsureOwner(CandidateProfile? candidate, string userId)
+    {
+        if (candidate is not null && !string.Equals(candidate.UserId, userId, StringComparison.Ordinal))
+            throw new CandidateAccessDeniedException();
     }
 
 }

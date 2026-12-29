@@ -1,12 +1,15 @@
 ﻿
 using JobPilotAI.Application.DTOs.Candidate;
 using JobPilotAI.Application.Interfaces;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace JobPilotAI.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
+[Authorize]
 public class CandidateController : ControllerBase
 {
     private readonly ICandidateProfileService _candidateService;
@@ -25,7 +28,7 @@ public class CandidateController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var result = await _candidateService.GetPagedAsync(
-            pageNumber, pageSize, cancellationToken);
+            pageNumber, pageSize, CurrentUserId(), cancellationToken);
 
         return Ok(result);
     }
@@ -35,7 +38,7 @@ public class CandidateController : ControllerBase
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id, CancellationToken cancellationToken = default)
     {
-        var candidate = await _candidateService.GetByIdAsync(id, cancellationToken);
+        var candidate = await _candidateService.GetByIdAsync(id, CurrentUserId(), cancellationToken);
 
         if (candidate == null)
             return NotFound(new { message = "Candidate not found." });
@@ -49,7 +52,7 @@ public class CandidateController : ControllerBase
         [FromBody] CreateCandidateDto dto,
         CancellationToken cancellationToken = default)
     {
-        var candidate = await _candidateService.CreateAsync(dto, cancellationToken);
+        var candidate = await _candidateService.CreateAsync(dto, CurrentUserId(), cancellationToken);
 
         return CreatedAtAction(nameof(GetById), new { id = candidate.Id }, candidate);
     }
@@ -61,7 +64,7 @@ public class CandidateController : ControllerBase
         [FromBody] UpdateCandidateDto dto,
         CancellationToken cancellationToken = default)
     {
-        var candidate = await _candidateService.UpdateAsync(id, dto, cancellationToken);
+        var candidate = await _candidateService.UpdateAsync(id, dto, CurrentUserId(), cancellationToken);
 
         if (candidate == null)
             return NotFound(new { message = "Candidate not found." });
@@ -73,11 +76,14 @@ public class CandidateController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken = default)
     {
-        var deleted = await _candidateService.DeleteAsync(id, cancellationToken);
+        var deleted = await _candidateService.DeleteAsync(id, CurrentUserId(), cancellationToken);
 
         if (!deleted)
             return NotFound(new { message = "Candidate not found." });
 
         return NoContent();
     }
+
+    private string CurrentUserId() => User.FindFirstValue(ClaimTypes.NameIdentifier)
+        ?? throw new InvalidOperationException("The authenticated user identifier is missing.");
 }
