@@ -11,6 +11,12 @@ namespace JobPilotAI.Domain.Entities
     {
         public string Name { get; set; } = string.Empty;
 
+        public string NormalizedName { get; set; } = string.Empty;
+
+        public string? Source { get; set; }
+
+        public string? SourceCompanyId { get; set; }
+
         public string Website { get; set; } = string.Empty;
 
         public string CareersPageUrl { get; set; } = string.Empty;
@@ -20,6 +26,14 @@ namespace JobPilotAI.Domain.Entities
         public string Headquarters { get; set; } = string.Empty;
 
         public string Description { get; set; } = string.Empty;
+
+        public string? VerifiedDomain { get; set; }
+
+        public string? LogoUrl { get; set; }
+
+        public string? LogoSource { get; set; }
+
+        public DateTime? LogoVerifiedAtUtc { get; set; }
 
         public bool IsActive { get; set; } = true;
     }

@@ -15,11 +15,17 @@ namespace JobPilotAI.Domain.Entities
 
         public string FilePath { get; set; } = string.Empty;
 
+        public string ContentHashSha256 { get; set; } = string.Empty;
+
+        public string ExtractedStructuredDataJson { get; set; } = string.Empty;
+
         public string FileType { get; set; } = string.Empty;
 
         public string ExtractedText { get; set; } = string.Empty;
 
         public bool IsDefault { get; set; }
+
+        public bool IsDeleted { get; set; }
 
         public bool IsTailored { get; set; }
 

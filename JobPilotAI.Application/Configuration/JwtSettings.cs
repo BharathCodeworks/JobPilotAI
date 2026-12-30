@@ -9,4 +9,5 @@ public sealed class JwtSettings
     public string SigningKey { get; init; } = string.Empty;
     public int AccessTokenMinutes { get; init; } = 15;
     public int RefreshTokenDays { get; init; } = 14;
+    public string PasswordResetUrl { get; init; } = "http://localhost:4200/reset-password";
 }

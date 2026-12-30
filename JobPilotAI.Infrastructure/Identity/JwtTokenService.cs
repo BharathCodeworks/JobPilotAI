@@ -20,7 +20,7 @@ public sealed class JwtTokenService : ITokenService
         _timeProvider = timeProvider;
     }
 
-    public (string Token, DateTime ExpiresAtUtc) CreateAccessToken(string userId, string email)
+    public (string Token, DateTime ExpiresAtUtc) CreateAccessToken(string userId, string email, IReadOnlyCollection<string>? roles = null)
     {
         var now = _timeProvider.GetUtcNow().UtcDateTime;
         var expires = now.AddMinutes(_settings.AccessTokenMinutes);
@@ -34,7 +34,8 @@ public sealed class JwtTokenService : ITokenService
             new Claim(JwtRegisteredClaimNames.Email, email),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N"))
         };
-        var token = new JwtSecurityToken(_settings.Issuer, _settings.Audience, claims,
+        var tokenClaims = claims.Concat((roles ?? []).Select(role => new Claim(ClaimTypes.Role, role)));
+        var token = new JwtSecurityToken(_settings.Issuer, _settings.Audience, tokenClaims,
             notBefore: now, expires: expires, signingCredentials: credentials);
 
         return (new JwtSecurityTokenHandler().WriteToken(token), expires);

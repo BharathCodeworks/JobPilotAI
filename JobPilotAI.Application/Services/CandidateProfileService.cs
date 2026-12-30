@@ -22,11 +22,21 @@ public class CandidateProfileService : ICandidateProfileService
     {
         var candidate = await _repository.GetByIdAsync(id, cancellationToken);
 
+        if (candidate is null || candidate.IsDeleted)
+            return null;
+
         EnsureOwner(candidate, userId);
 
         return candidate == null
             ? null
             : MapToResponseDto(candidate);
+    }
+
+    public async Task<CandidateResponseDto?> GetCurrentAsync(string userId, CancellationToken cancellationToken = default)
+    {
+        var candidate = (await _repository.GetAllAsync(
+            item => item.UserId == userId && !item.IsDeleted, cancellationToken)).FirstOrDefault();
+        return candidate is null ? null : MapToResponseDto(candidate);
     }
 
     // Get all candidates
@@ -61,10 +71,17 @@ public class CandidateProfileService : ICandidateProfileService
             PhoneNumber = dto.PhoneNumber,
             CurrentLocation = dto.CurrentLocation,
             PreferredLocation = dto.PreferredLocation,
+            PreferredLocations = string.IsNullOrWhiteSpace(dto.PreferredLocations) ? dto.PreferredLocation : dto.PreferredLocations,
             ExpectedSalary = dto.ExpectedSalary,
             TotalExperienceYears = dto.TotalExperienceYears,
             CurrentJobTitle = dto.CurrentJobTitle,
+            CurrentCompany = dto.CurrentCompany,
             ProfessionalSummary = dto.ProfessionalSummary,
+            NoticePeriodDays = dto.NoticePeriodDays,
+            EmploymentPreferences = dto.EmploymentPreferences,
+            LinkedInUrl = dto.LinkedInUrl,
+            GitHubUrl = dto.GitHubUrl,
+            PortfolioUrl = dto.PortfolioUrl,
             IsActivelyLooking = true,
             UserId = userId
         };
@@ -81,7 +98,7 @@ public class CandidateProfileService : ICandidateProfileService
     {
         var candidate = await _repository.GetByIdAsync(id, cancellationToken);
 
-        if (candidate == null)
+        if (candidate == null || candidate.IsDeleted)
             return null;
 
         EnsureOwner(candidate, userId);
@@ -102,10 +119,17 @@ public class CandidateProfileService : ICandidateProfileService
         candidate.PhoneNumber = dto.PhoneNumber;
         candidate.CurrentLocation = dto.CurrentLocation;
         candidate.PreferredLocation = dto.PreferredLocation;
+        candidate.PreferredLocations = string.IsNullOrWhiteSpace(dto.PreferredLocations) ? dto.PreferredLocation : dto.PreferredLocations;
         candidate.ExpectedSalary = dto.ExpectedSalary;
         candidate.TotalExperienceYears = dto.TotalExperienceYears;
         candidate.CurrentJobTitle = dto.CurrentJobTitle;
+        candidate.CurrentCompany = dto.CurrentCompany;
         candidate.ProfessionalSummary = dto.ProfessionalSummary;
+        candidate.NoticePeriodDays = dto.NoticePeriodDays;
+        candidate.EmploymentPreferences = dto.EmploymentPreferences;
+        candidate.LinkedInUrl = dto.LinkedInUrl;
+        candidate.GitHubUrl = dto.GitHubUrl;
+        candidate.PortfolioUrl = dto.PortfolioUrl;
         candidate.IsActivelyLooking = dto.IsActivelyLooking;
         _repository.Update(candidate);
         await _repository.SaveChangesAsync(cancellationToken);
@@ -118,12 +142,14 @@ public class CandidateProfileService : ICandidateProfileService
     {
         var candidate = await _repository.GetByIdAsync(id, cancellationToken);
 
-        if (candidate == null)
+        if (candidate == null || candidate.IsDeleted)
             return false;
 
         EnsureOwner(candidate, userId);
 
-        _repository.Delete(candidate);
+        candidate.IsDeleted = true;
+        candidate.DeletedAtUtc = DateTime.UtcNow;
+        _repository.Update(candidate);
         await _repository.SaveChangesAsync(cancellationToken);
 
         return true;
@@ -145,7 +171,15 @@ public class CandidateProfileService : ICandidateProfileService
             TotalExperienceYears = candidate.TotalExperienceYears,
             CurrentJobTitle = candidate.CurrentJobTitle,
             ProfessionalSummary = candidate.ProfessionalSummary,
-            IsActivelyLooking = candidate.IsActivelyLooking
+            IsActivelyLooking = candidate.IsActivelyLooking,
+            PreferredLocations = candidate.PreferredLocations,
+            CurrentCompany = candidate.CurrentCompany,
+            NoticePeriodDays = candidate.NoticePeriodDays,
+            EmploymentPreferences = candidate.EmploymentPreferences,
+            LinkedInUrl = candidate.LinkedInUrl,
+            GitHubUrl = candidate.GitHubUrl,
+            PortfolioUrl = candidate.PortfolioUrl,
+            ProfileCompletionPercent = CandidateProfileCompletionCalculator.Calculate(candidate)
         };
     }
 
@@ -154,12 +188,24 @@ public class CandidateProfileService : ICandidateProfileService
     public async Task<PagedResult<CandidateResponseDto>> GetPagedAsync(
         int pageNumber, int pageSize, string userId, CancellationToken cancellationToken = default)
     {
-        // Validate pagination values
-        pageNumber = Math.Max(1, pageNumber);
-        pageSize = Math.Clamp(pageSize, 1, 100);
+        return await SearchAsync(new CandidateSearchRequestDto { PageNumber = pageNumber, PageSize = pageSize }, userId, cancellationToken);
+    }
 
-        var result = await _repository.GetPagedAsync(
-            pageNumber, pageSize, candidate => candidate.UserId == userId, cancellationToken);
+    public async Task<PagedResult<CandidateResponseDto>> SearchAsync(CandidateSearchRequestDto request, string userId, CancellationToken cancellationToken = default)
+    {
+        var pageNumber = Math.Max(1, request.PageNumber);
+        var pageSize = Math.Clamp(request.PageSize, 1, 100);
+        var search = request.Search?.Trim();
+        var location = request.Location?.Trim();
+
+        var result = await _repository.GetPagedAsync(pageNumber, pageSize, candidate =>
+            candidate.UserId == userId && !candidate.IsDeleted
+            && (string.IsNullOrEmpty(search) || candidate.FullName.Contains(search) || candidate.CurrentJobTitle.Contains(search) || candidate.CurrentCompany.Contains(search))
+            && (string.IsNullOrEmpty(location) || candidate.CurrentLocation.Contains(location) || candidate.PreferredLocation.Contains(location) || candidate.PreferredLocations.Contains(location))
+            && (!request.MinimumExperienceYears.HasValue || candidate.TotalExperienceYears >= request.MinimumExperienceYears.Value)
+            && (!request.MaximumExperienceYears.HasValue || candidate.TotalExperienceYears <= request.MaximumExperienceYears.Value)
+            && (!request.MinimumSalary.HasValue || candidate.ExpectedSalary >= request.MinimumSalary.Value)
+            && (!request.MaximumSalary.HasValue || candidate.ExpectedSalary <= request.MaximumSalary.Value), cancellationToken);
 
         var candidates = result.Items
             .Select(MapToResponseDto)

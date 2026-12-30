@@ -22,6 +22,43 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.ApplicationStatusHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ChangedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("JobApplicationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobApplicationId", "ChangedAtUtc");
+
+                    b.ToTable("ApplicationStatusHistory", t =>
+                        {
+                            t.HasCheckConstraint("CK_ApplicationStatusHistory_Status", "Status BETWEEN 1 AND 10");
+                        });
+                });
+
             modelBuilder.Entity("JobPilotAI.Domain.Entities.CandidateProfile", b =>
                 {
                     b.Property<int>("Id")
@@ -33,6 +70,11 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("CurrentCompany")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("CurrentJobTitle")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -41,9 +83,17 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("EmploymentPreferences")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<decimal>("ExpectedSalary")
                         .HasPrecision(18, 2)
@@ -53,16 +103,42 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("GitHubUrl")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
                     b.Property<bool>("IsActivelyLooking")
                         .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LinkedInUrl")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
+                    b.Property<int?>("NoticePeriodDays")
+                        .HasColumnType("int");
 
                     b.Property<string>("PhoneNumber")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("PortfolioUrl")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
                     b.Property<string>("PreferredLocation")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PreferredLocations")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<string>("ProfessionalSummary")
                         .IsRequired()
@@ -85,9 +161,16 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId")
                         .IsUnique()
-                        .HasFilter("[UserId] IS NOT NULL");
+                        .HasFilter("[UserId] IS NOT NULL AND [IsDeleted] = 0");
 
-                    b.ToTable("CandidateProfiles");
+                    b.ToTable("CandidateProfiles", t =>
+                        {
+                            t.HasCheckConstraint("CK_CandidateProfiles_ExpectedSalary", "ExpectedSalary >= 0 AND ExpectedSalary <= 100000000");
+
+                            t.HasCheckConstraint("CK_CandidateProfiles_Experience", "TotalExperienceYears BETWEEN 0 AND 50");
+
+                            t.HasCheckConstraint("CK_CandidateProfiles_NoticePeriod", "NoticePeriodDays IS NULL OR NoticePeriodDays BETWEEN 0 AND 365");
+                        });
                 });
 
             modelBuilder.Entity("JobPilotAI.Domain.Entities.CandidateSkill", b =>
@@ -121,11 +204,17 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CandidateProfileId");
+                    b.HasIndex("CandidateProfileId", "SkillId")
+                        .IsUnique();
 
-                    b.HasIndex("SkillId");
+                    b.HasIndex("SkillId", "CandidateProfileId");
 
-                    b.ToTable("CandidateSkills");
+                    b.ToTable("CandidateSkills", t =>
+                        {
+                            t.HasCheckConstraint("CK_CandidateSkills_Experience", "ExperienceInMonths >= 0");
+
+                            t.HasCheckConstraint("CK_CandidateSkills_Proficiency", "ProficiencyLevel BETWEEN 1 AND 4");
+                        });
                 });
 
             modelBuilder.Entity("JobPilotAI.Domain.Entities.Company", b =>
@@ -158,12 +247,39 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<string>("LogoSource")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("LogoUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
+                    b.Property<DateTime?>("LogoVerifiedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Name")
                         .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Source")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SourceCompanyId")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("VerifiedDomain")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
 
                     b.Property<string>("Website")
                         .IsRequired()
@@ -171,7 +287,268 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("NormalizedName")
+                        .IsUnique();
+
+                    b.HasIndex("VerifiedDomain");
+
                     b.ToTable("Companies");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.ConnectedAccount", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("AccessTokenExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DisconnectedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("EncryptedAccessToken")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("EncryptedRefreshToken")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("LastErrorCode")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("LastErrorSummary")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("LastSyncedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Provider")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ProviderAccountId")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Scopes")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("State")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Provider", "ProviderAccountId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "Provider", "State");
+
+                    b.ToTable("ConnectedAccounts");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.Conversation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ConnectedAccountId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("JobApplicationId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("JobId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("LastMessageAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Provider")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ProviderConversationId")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ProviderThreadId")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("RecruiterAddress")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)");
+
+                    b.Property<int?>("RecruiterContactId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RecruiterName")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("State")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("JobApplicationId");
+
+                    b.HasIndex("JobId");
+
+                    b.HasIndex("RecruiterContactId");
+
+                    b.HasIndex("ConnectedAccountId", "ProviderConversationId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "LastMessageAtUtc");
+
+                    b.ToTable("Conversations");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.GmailOAuthState", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CodeVerifier")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime?>("ConsumedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("StateHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StateHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "ExpiresAtUtc");
+
+                    b.ToTable("GmailOAuthStates");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.InterviewAnswer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Answer")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Feedback")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("InterviewSessionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Question")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("Score")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InterviewSessionId");
+
+                    b.ToTable("InterviewAnswers", t =>
+                        {
+                            t.HasCheckConstraint("CK_InterviewAnswers_Score", "Score IS NULL OR Score BETWEEN 0 AND 100");
+                        });
                 });
 
             modelBuilder.Entity("JobPilotAI.Domain.Entities.InterviewPractice", b =>
@@ -211,7 +588,8 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<decimal>("Score")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
 
                     b.Property<int>("TotalQuestions")
                         .HasColumnType("int");
@@ -223,7 +601,12 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CandidateProfileId");
 
-                    b.ToTable("InterviewPractices");
+                    b.ToTable("InterviewPractices", t =>
+                        {
+                            t.HasCheckConstraint("CK_InterviewPractices_Answers", "TotalQuestions >= 0 AND CorrectAnswers >= 0 AND CorrectAnswers <= TotalQuestions");
+
+                            t.HasCheckConstraint("CK_InterviewPractices_Score", "Score BETWEEN 0 AND 100");
+                        });
                 });
 
             modelBuilder.Entity("JobPilotAI.Domain.Entities.InterviewQuestion", b =>
@@ -279,6 +662,46 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
                     b.ToTable("InterviewQuestions");
                 });
 
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.InterviewSession", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CandidateProfileId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("InterviewType")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("JobId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("StartedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobId");
+
+                    b.HasIndex("CandidateProfileId", "StartedAtUtc");
+
+                    b.ToTable("InterviewSessions");
+                });
+
             modelBuilder.Entity("JobPilotAI.Domain.Entities.Job", b =>
                 {
                     b.Property<int>("Id")
@@ -295,10 +718,16 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("CompanyName")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("EmploymentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<int?>("ExperienceRequired")
                         .HasColumnType("int");
@@ -312,7 +741,8 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("JobTitle")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<string>("JobUrl")
                         .IsRequired()
@@ -320,13 +750,27 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Location")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
 
                     b.Property<decimal?>("MaxSalary")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal?>("MinSalary")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("NormalizedSourceUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
+                    b.Property<DateTime?>("PostedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PreferredSkills")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("RequiredSkills")
                         .IsRequired()
@@ -334,16 +778,46 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Source")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("SourceJobId")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<int>("WorkMode")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
                     b.HasIndex("CompanyId");
 
-                    b.ToTable("Jobs");
+                    b.HasIndex("NormalizedSourceUrl")
+                        .IsUnique()
+                        .HasFilter("[NormalizedSourceUrl] IS NOT NULL");
+
+                    b.HasIndex("Source", "SourceJobId")
+                        .IsUnique()
+                        .HasFilter("[SourceJobId] IS NOT NULL");
+
+                    b.HasIndex("Status", "IsActive", "PostedAtUtc");
+
+                    b.ToTable("Jobs", t =>
+                        {
+                            t.HasCheckConstraint("CK_Jobs_Experience", "ExperienceRequired IS NULL OR ExperienceRequired >= 0");
+
+                            t.HasCheckConstraint("CK_Jobs_SalaryRange", "(MinSalary IS NULL OR MinSalary >= 0) AND (MaxSalary IS NULL OR MaxSalary >= 0) AND (MinSalary IS NULL OR MaxSalary IS NULL OR MinSalary <= MaxSalary)");
+
+                            t.HasCheckConstraint("CK_Jobs_Status", "Status BETWEEN 1 AND 4");
+
+                            t.HasCheckConstraint("CK_Jobs_WorkMode", "WorkMode BETWEEN 1 AND 3");
+                        });
                 });
 
             modelBuilder.Entity("JobPilotAI.Domain.Entities.JobAlert", b =>
@@ -378,6 +852,7 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal?>("MinimumSalary")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("RequiredSkills")
@@ -389,7 +864,7 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CandidateProfileId");
+                    b.HasIndex("CandidateProfileId", "IsActive");
 
                     b.ToTable("JobAlerts");
                 });
@@ -426,7 +901,14 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
                     b.Property<string>("Notes")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("ResumeId")
+                        .HasColumnType("int");
+
                     b.Property<string>("ResumeUrl")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -434,11 +916,61 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CandidateProfileId");
-
                     b.HasIndex("JobId");
 
-                    b.ToTable("JobApplications");
+                    b.HasIndex("ResumeId");
+
+                    b.HasIndex("CandidateProfileId", "ApplicationStatus");
+
+                    b.HasIndex("CandidateProfileId", "JobId")
+                        .IsUnique();
+
+                    b.ToTable("JobApplications", t =>
+                        {
+                            t.HasCheckConstraint("CK_JobApplications_Method", "ApplicationMethod BETWEEN 1 AND 3");
+
+                            t.HasCheckConstraint("CK_JobApplications_Status", "ApplicationStatus BETWEEN 1 AND 10");
+                        });
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.JobIngestionRun", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ErrorSummary")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("JobsFound")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("StartedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("Succeeded")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Provider", "StartedAtUtc");
+
+                    b.ToTable("JobIngestionRuns");
                 });
 
             modelBuilder.Entity("JobPilotAI.Domain.Entities.JobMatch", b =>
@@ -466,7 +998,8 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("MatchScore")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
 
                     b.Property<string>("MatchingSkills")
                         .IsRequired()
@@ -481,11 +1014,342 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CandidateProfileId");
-
                     b.HasIndex("JobId");
 
-                    b.ToTable("JobMatches");
+                    b.HasIndex("CandidateProfileId", "JobId")
+                        .IsUnique();
+
+                    b.ToTable("JobMatches", t =>
+                        {
+                            t.HasCheckConstraint("CK_JobMatches_Score", "MatchScore BETWEEN 0 AND 100");
+                        });
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.JobSkill", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsRequired")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("JobId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SkillId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SkillId");
+
+                    b.HasIndex("JobId", "SkillId")
+                        .IsUnique();
+
+                    b.ToTable("JobSkills");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.MessageAIAnalysis", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Category")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Confidence")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("FollowUpRecommendation")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("ImportantDatesJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsMock")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("SuggestedReply")
+                        .HasMaxLength(10000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<int>("UnifiedMessageId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UnifiedMessageId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("MessageAIAnalyses");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.MessageAttachment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsAvailableForDownload")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ProviderAttachmentId")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StorageKey")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("UnifiedMessageId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("UnifiedMessageId", "ProviderAttachmentId")
+                        .IsUnique();
+
+                    b.ToTable("MessageAttachments");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.MessageDeliveryStatus", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("Provider")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime>("StatusAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UnifiedMessageId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UnifiedMessageId", "StatusAtUtc");
+
+                    b.ToTable("MessageDeliveryStatuses");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.MessageFollowUp", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ConversationId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("JobApplicationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("RemindAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("State")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobApplicationId");
+
+                    b.HasIndex("ConversationId", "Purpose")
+                        .IsUnique()
+                        .HasFilter("[State] IN (1, 3)");
+
+                    b.HasIndex("UserId", "State", "RemindAtUtc");
+
+                    b.ToTable("MessageFollowUps");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.MessageSyncCheckpoint", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ConnectedAccountId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Cursor")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("LastAttemptAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LastErrorCode")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("LastSuccessfulSyncAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Provider")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConnectedAccountId")
+                        .IsUnique();
+
+                    b.ToTable("MessageSyncCheckpoints");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.MessageWebhookEvent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ErrorCode")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("Processed")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Provider")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ProviderAccountId")
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)");
+
+                    b.Property<string>("ProviderEventId")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("ReceivedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Provider", "ProviderEventId")
+                        .IsUnique();
+
+                    b.ToTable("MessageWebhookEvents");
                 });
 
             modelBuilder.Entity("JobPilotAI.Domain.Entities.Notification", b =>
@@ -525,9 +1389,54 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CandidateProfileId");
+                    b.HasIndex("CandidateProfileId", "IsRead", "CreatedAt");
 
                     b.ToTable("Notifications");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.RecruiterContact", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("UserId", "Email");
+
+                    b.ToTable("RecruiterContacts");
                 });
 
             modelBuilder.Entity("JobPilotAI.Domain.Entities.Resume", b =>
@@ -541,8 +1450,17 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
                     b.Property<int>("CandidateProfileId")
                         .HasColumnType("int");
 
+                    b.Property<string>("ContentHashSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("ExtractedStructuredDataJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("ExtractedText")
                         .IsRequired()
@@ -563,6 +1481,9 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsDefault")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsTailored")
                         .HasColumnType("bit");
 
@@ -574,7 +1495,9 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CandidateProfileId");
+                    b.HasIndex("CandidateProfileId", "IsDefault")
+                        .IsUnique()
+                        .HasFilter("[IsDefault] = 1");
 
                     b.ToTable("Resumes");
                 });
@@ -603,14 +1526,143 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("NormalizedName")
+                        .IsUnique();
+
                     b.ToTable("Skills");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.UnifiedMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BodyText")
+                        .IsRequired()
+                        .HasMaxLength(100000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Category")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ConnectedAccountId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ConversationId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Direction")
+                        .HasColumnType("int");
+
+                    b.Property<string>("InternetMessageId")
+                        .HasMaxLength(998)
+                        .HasColumnType("nvarchar(998)");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsStarred")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("JobApplicationId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("JobId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Provider")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ProviderMessageId")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ProviderThreadId")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("ReceivedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Recipient")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int?>("RecruiterContactId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SenderAddress")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)");
+
+                    b.Property<string>("SenderName")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("ConversationId");
+
+                    b.HasIndex("JobApplicationId");
+
+                    b.HasIndex("JobId");
+
+                    b.HasIndex("RecruiterContactId");
+
+                    b.HasIndex("ConnectedAccountId", "ProviderMessageId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "ReceivedAtUtc");
+
+                    b.HasIndex("UserId", "Category", "ReceivedAtUtc");
+
+                    b.HasIndex("UserId", "IsRead", "IsArchived", "ReceivedAtUtc");
+
+                    b.ToTable("UnifiedMessages");
                 });
 
             modelBuilder.Entity("JobPilotAI.Infrastructure.Identity.ApplicationUser", b =>
@@ -704,6 +1756,9 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<Guid?>("TokenFamilyId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("TokenHash")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -714,6 +1769,8 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TokenFamilyId");
 
                     b.HasIndex("TokenHash")
                         .IsUnique();
@@ -856,6 +1913,17 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.ApplicationStatusHistory", b =>
+                {
+                    b.HasOne("JobPilotAI.Domain.Entities.JobApplication", "JobApplication")
+                        .WithMany("StatusHistory")
+                        .HasForeignKey("JobApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("JobApplication");
+                });
+
             modelBuilder.Entity("JobPilotAI.Domain.Entities.CandidateProfile", b =>
                 {
                     b.HasOne("JobPilotAI.Infrastructure.Identity.ApplicationUser", null)
@@ -867,15 +1935,15 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("JobPilotAI.Domain.Entities.CandidateSkill", b =>
                 {
                     b.HasOne("JobPilotAI.Domain.Entities.CandidateProfile", "CandidateProfile")
-                        .WithMany()
+                        .WithMany("Skills")
                         .HasForeignKey("CandidateProfileId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("JobPilotAI.Domain.Entities.Skill", "Skill")
-                        .WithMany()
+                        .WithMany("Candidates")
                         .HasForeignKey("SkillId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("CandidateProfile");
@@ -883,15 +1951,107 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
                     b.Navigation("Skill");
                 });
 
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.ConnectedAccount", b =>
+                {
+                    b.HasOne("JobPilotAI.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.Conversation", b =>
+                {
+                    b.HasOne("JobPilotAI.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("JobPilotAI.Domain.Entities.ConnectedAccount", "ConnectedAccount")
+                        .WithMany()
+                        .HasForeignKey("ConnectedAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("JobPilotAI.Domain.Entities.JobApplication", "JobApplication")
+                        .WithMany()
+                        .HasForeignKey("JobApplicationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("JobPilotAI.Domain.Entities.Job", "Job")
+                        .WithMany()
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("JobPilotAI.Domain.Entities.RecruiterContact", "RecruiterContact")
+                        .WithMany()
+                        .HasForeignKey("RecruiterContactId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("JobPilotAI.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+
+                    b.Navigation("ConnectedAccount");
+
+                    b.Navigation("Job");
+
+                    b.Navigation("JobApplication");
+
+                    b.Navigation("RecruiterContact");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.GmailOAuthState", b =>
+                {
+                    b.HasOne("JobPilotAI.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.InterviewAnswer", b =>
+                {
+                    b.HasOne("JobPilotAI.Domain.Entities.InterviewSession", "InterviewSession")
+                        .WithMany("Answers")
+                        .HasForeignKey("InterviewSessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("InterviewSession");
+                });
+
             modelBuilder.Entity("JobPilotAI.Domain.Entities.InterviewPractice", b =>
                 {
                     b.HasOne("JobPilotAI.Domain.Entities.CandidateProfile", "CandidateProfile")
                         .WithMany()
                         .HasForeignKey("CandidateProfileId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("CandidateProfile");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.InterviewSession", b =>
+                {
+                    b.HasOne("JobPilotAI.Domain.Entities.CandidateProfile", "CandidateProfile")
+                        .WithMany()
+                        .HasForeignKey("CandidateProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("JobPilotAI.Domain.Entities.Job", "Job")
+                        .WithMany()
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("CandidateProfile");
+
+                    b.Navigation("Job");
                 });
 
             modelBuilder.Entity("JobPilotAI.Domain.Entities.Job", b =>
@@ -909,7 +2069,7 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
                     b.HasOne("JobPilotAI.Domain.Entities.CandidateProfile", "CandidateProfile")
                         .WithMany()
                         .HasForeignKey("CandidateProfileId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("CandidateProfile");
@@ -920,18 +2080,25 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
                     b.HasOne("JobPilotAI.Domain.Entities.CandidateProfile", "CandidateProfile")
                         .WithMany()
                         .HasForeignKey("CandidateProfileId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("JobPilotAI.Domain.Entities.Job", "Job")
                         .WithMany()
                         .HasForeignKey("JobId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("JobPilotAI.Domain.Entities.Resume", "Resume")
+                        .WithMany()
+                        .HasForeignKey("ResumeId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("CandidateProfile");
 
                     b.Navigation("Job");
+
+                    b.Navigation("Resume");
                 });
 
             modelBuilder.Entity("JobPilotAI.Domain.Entities.JobMatch", b =>
@@ -939,13 +2106,13 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
                     b.HasOne("JobPilotAI.Domain.Entities.CandidateProfile", "CandidateProfile")
                         .WithMany()
                         .HasForeignKey("CandidateProfileId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("JobPilotAI.Domain.Entities.Job", "Job")
                         .WithMany()
                         .HasForeignKey("JobId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("CandidateProfile");
@@ -953,15 +2120,130 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
                     b.Navigation("Job");
                 });
 
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.JobSkill", b =>
+                {
+                    b.HasOne("JobPilotAI.Domain.Entities.Job", "Job")
+                        .WithMany("Skills")
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("JobPilotAI.Domain.Entities.Skill", "Skill")
+                        .WithMany("Jobs")
+                        .HasForeignKey("SkillId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Job");
+
+                    b.Navigation("Skill");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.MessageAIAnalysis", b =>
+                {
+                    b.HasOne("JobPilotAI.Domain.Entities.UnifiedMessage", "Message")
+                        .WithMany()
+                        .HasForeignKey("UnifiedMessageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("JobPilotAI.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Message");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.MessageAttachment", b =>
+                {
+                    b.HasOne("JobPilotAI.Domain.Entities.UnifiedMessage", "Message")
+                        .WithMany("Attachments")
+                        .HasForeignKey("UnifiedMessageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("JobPilotAI.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Message");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.MessageDeliveryStatus", b =>
+                {
+                    b.HasOne("JobPilotAI.Domain.Entities.UnifiedMessage", "Message")
+                        .WithMany("DeliveryStatuses")
+                        .HasForeignKey("UnifiedMessageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Message");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.MessageFollowUp", b =>
+                {
+                    b.HasOne("JobPilotAI.Domain.Entities.Conversation", "Conversation")
+                        .WithMany("FollowUps")
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("JobPilotAI.Domain.Entities.JobApplication", "JobApplication")
+                        .WithMany()
+                        .HasForeignKey("JobApplicationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("JobPilotAI.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Conversation");
+
+                    b.Navigation("JobApplication");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.MessageSyncCheckpoint", b =>
+                {
+                    b.HasOne("JobPilotAI.Domain.Entities.ConnectedAccount", "ConnectedAccount")
+                        .WithMany()
+                        .HasForeignKey("ConnectedAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ConnectedAccount");
+                });
+
             modelBuilder.Entity("JobPilotAI.Domain.Entities.Notification", b =>
                 {
                     b.HasOne("JobPilotAI.Domain.Entities.CandidateProfile", "CandidateProfile")
                         .WithMany()
                         .HasForeignKey("CandidateProfileId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("CandidateProfile");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.RecruiterContact", b =>
+                {
+                    b.HasOne("JobPilotAI.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("JobPilotAI.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Company");
                 });
 
             modelBuilder.Entity("JobPilotAI.Domain.Entities.Resume", b =>
@@ -969,10 +2251,63 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
                     b.HasOne("JobPilotAI.Domain.Entities.CandidateProfile", "CandidateProfile")
                         .WithMany()
                         .HasForeignKey("CandidateProfileId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("CandidateProfile");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.UnifiedMessage", b =>
+                {
+                    b.HasOne("JobPilotAI.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("JobPilotAI.Domain.Entities.ConnectedAccount", "ConnectedAccount")
+                        .WithMany()
+                        .HasForeignKey("ConnectedAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("JobPilotAI.Domain.Entities.Conversation", "Conversation")
+                        .WithMany("Messages")
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("JobPilotAI.Domain.Entities.JobApplication", "JobApplication")
+                        .WithMany()
+                        .HasForeignKey("JobApplicationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("JobPilotAI.Domain.Entities.Job", "Job")
+                        .WithMany()
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("JobPilotAI.Domain.Entities.RecruiterContact", "RecruiterContact")
+                        .WithMany()
+                        .HasForeignKey("RecruiterContactId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("JobPilotAI.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+
+                    b.Navigation("ConnectedAccount");
+
+                    b.Navigation("Conversation");
+
+                    b.Navigation("Job");
+
+                    b.Navigation("JobApplication");
+
+                    b.Navigation("RecruiterContact");
                 });
 
             modelBuilder.Entity("JobPilotAI.Infrastructure.Identity.StoredRefreshToken", b =>
@@ -1033,6 +2368,47 @@ namespace JobPilotAI.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.CandidateProfile", b =>
+                {
+                    b.Navigation("Skills");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.Conversation", b =>
+                {
+                    b.Navigation("FollowUps");
+
+                    b.Navigation("Messages");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.InterviewSession", b =>
+                {
+                    b.Navigation("Answers");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.Job", b =>
+                {
+                    b.Navigation("Skills");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.JobApplication", b =>
+                {
+                    b.Navigation("StatusHistory");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.Skill", b =>
+                {
+                    b.Navigation("Candidates");
+
+                    b.Navigation("Jobs");
+                });
+
+            modelBuilder.Entity("JobPilotAI.Domain.Entities.UnifiedMessage", b =>
+                {
+                    b.Navigation("Attachments");
+
+                    b.Navigation("DeliveryStatuses");
                 });
 #pragma warning restore 612, 618
         }

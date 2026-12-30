@@ -23,4 +23,13 @@ public class CandidateResponseDto
     public string ProfessionalSummary { get; set; } = string.Empty;
 
     public bool IsActivelyLooking { get; set; }
+
+    public string PreferredLocations { get; set; } = string.Empty;
+    public string CurrentCompany { get; set; } = string.Empty;
+    public int? NoticePeriodDays { get; set; }
+    public string EmploymentPreferences { get; set; } = string.Empty;
+    public string LinkedInUrl { get; set; } = string.Empty;
+    public string GitHubUrl { get; set; } = string.Empty;
+    public string PortfolioUrl { get; set; } = string.Empty;
+    public int ProfileCompletionPercent { get; set; }
 }

@@ -1,13 +1,14 @@
 ﻿
-using JobPilotAI.Application.DTOs.Candidate;
 using JobPilotAI.Application.Interfaces;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using JobPilotAI.Application.DTOs.Candidate;
 
 namespace JobPilotAI.Controllers;
 
 [Route("api/[controller]")]
+[Route("api/v1/candidates")]
 [ApiController]
 [Authorize]
 public class CandidateController : ControllerBase
@@ -22,15 +23,18 @@ public class CandidateController : ControllerBase
 
 
     [HttpGet]
-    public async Task<IActionResult> GetAll(
-        [FromQuery] int pageNumber = 1,
-        [FromQuery] int pageSize = 10,
-        CancellationToken cancellationToken = default)
+    public async Task<IActionResult> GetAll([FromQuery] CandidateSearchRequestDto request, CancellationToken cancellationToken = default)
     {
-        var result = await _candidateService.GetPagedAsync(
-            pageNumber, pageSize, CurrentUserId(), cancellationToken);
+        var result = await _candidateService.SearchAsync(request, CurrentUserId(), cancellationToken);
 
         return Ok(result);
+    }
+
+    [HttpGet("me")]
+    public async Task<IActionResult> GetCurrent(CancellationToken cancellationToken = default)
+    {
+        var candidate = await _candidateService.GetCurrentAsync(CurrentUserId(), cancellationToken);
+        return candidate is null ? NotFound(new { message = "Candidate profile not found." }) : Ok(candidate);
     }
 
 

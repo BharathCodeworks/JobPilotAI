@@ -1,4 +1,5 @@
-﻿using JobPilotAI.Domain.Common;
+using JobPilotAI.Domain.Common;
+using JobPilotAI.Domain.Enums;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -19,6 +20,8 @@ namespace JobPilotAI.Domain.Entities
 
         public string RequiredSkills { get; set; } = string.Empty;
 
+        public string PreferredSkills { get; set; } = string.Empty;
+
         public decimal? MinSalary { get; set; }
 
         public decimal? MaxSalary { get; set; }
@@ -29,11 +32,25 @@ namespace JobPilotAI.Domain.Entities
 
         public string Source { get; set; } = string.Empty;
 
+        public string? SourceJobId { get; set; }
+
+        public string? NormalizedSourceUrl { get; set; }
+
+        public JobWorkMode WorkMode { get; set; } = JobWorkMode.Onsite;
+
+        public string EmploymentType { get; set; } = "FullTime";
+
+        public JobStatus Status { get; set; } = JobStatus.Open;
+
+        public DateTime? PostedAtUtc { get; set; }
+
         public DateTime? ApplicationDeadline { get; set; }
         public int? CompanyId { get; set; }
 
         // Navigation property
         public Company? Company { get; set; }
+
+        public ICollection<JobSkill> Skills { get; set; } = new List<JobSkill>();
 
         public bool IsActive { get; set; } = true;
     }

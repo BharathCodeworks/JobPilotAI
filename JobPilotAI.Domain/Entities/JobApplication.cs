@@ -28,6 +28,14 @@ namespace JobPilotAI.Domain.Entities
 
         public string? Notes { get; set; }
 
+        public string Source { get; set; } = "Platform";
+
+        public int? ResumeId { get; set; }
+
+        public Resume? Resume { get; set; }
+
+        public ICollection<ApplicationStatusHistory> StatusHistory { get; set; } = new List<ApplicationStatusHistory>();
+
         // Navigation properties
         public CandidateProfile CandidateProfile { get; set; } = null!;
 

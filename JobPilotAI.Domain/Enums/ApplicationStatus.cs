@@ -15,6 +15,8 @@ namespace JobPilotAI.Domain.Enums
         InterviewCompleted = 5,
         Selected = 6,
         Rejected = 7,
-        Withdrawn = 8
+        Withdrawn = 8,
+        Saved = 9,
+        Offer = 10
     }
 }

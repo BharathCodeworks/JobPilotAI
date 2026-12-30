@@ -9,5 +9,6 @@ public sealed class StoredRefreshToken
     public DateTime CreatedAtUtc { get; set; }
     public DateTime? RevokedAtUtc { get; set; }
     public string? ReplacedByTokenHash { get; set; }
+    public Guid? TokenFamilyId { get; set; }
     public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 }

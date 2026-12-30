@@ -11,6 +11,7 @@ public class CreateCandidateDto
 
     [Required]
     [EmailAddress]
+    [StringLength(450)]
     public string Email { get; set; } = string.Empty;
 
     [Required]
@@ -23,6 +24,9 @@ public class CreateCandidateDto
     [Required]
     public string PreferredLocation { get; set; } = string.Empty;
 
+    [StringLength(1000)]
+    public string PreferredLocations { get; set; } = string.Empty;
+
     [Range(0, 100000000)]
     public decimal ExpectedSalary { get; set; }
 
@@ -31,6 +35,24 @@ public class CreateCandidateDto
 
     [Required]
     public string CurrentJobTitle { get; set; } = string.Empty;
+
+    [StringLength(200)]
+    public string CurrentCompany { get; set; } = string.Empty;
+
+    [Range(0, 365)]
+    public int? NoticePeriodDays { get; set; }
+
+    [StringLength(1000)]
+    public string EmploymentPreferences { get; set; } = string.Empty;
+
+    [Url, StringLength(2048)]
+    public string LinkedInUrl { get; set; } = string.Empty;
+
+    [Url, StringLength(2048)]
+    public string GitHubUrl { get; set; } = string.Empty;
+
+    [Url, StringLength(2048)]
+    public string PortfolioUrl { get; set; } = string.Empty;
 
     [StringLength(2000)]
     public string ProfessionalSummary { get; set; } = string.Empty;
